@@ -7,22 +7,28 @@
   <title>站点管理｜徐俊</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=20260824-3">
+  <link rel="stylesheet" href="admin.css?v=20261213">
 </head>
 <body class="admin-body">
   <main class="admin-shell">
     <header class="admin-header">
-      <div><p class="eyebrow">Private dashboard</p><h1>访问与留言</h1><p>徐俊个人学术主页 · 北京时间（UTC+8）</p></div>
-      <a class="button button-secondary" href="ph1/">返回学术主页</a>
+      <div><p class="eyebrow">Jun Xu · 站点管理</p><h1>访问与留言</h1><p>徐俊个人学术主页 · 北京时间（UTC+8）</p></div>
+      <a class="button button-secondary" href="./">返回学术主页</a>
     </header>
 
     <section class="admin-card login-card" id="login-panel">
-      <h2>验证管理密码</h2>
-      <p>密码仅发送给服务端验证。</p>
-      <form id="login-form">
+      <form id="login-form" method="post" novalidate>
         <label for="admin-password">管理密码</label>
-        <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
-        <button class="button button-primary" type="submit">进入后台</button>
+        <p id="login-help">请输入 6 位数字，可直接粘贴。</p>
+        <div class="pin">
+          <input id="admin-password" name="password" type="password" inputmode="numeric"
+            autocomplete="current-password" minlength="6" maxlength="6" pattern="[0-9]{6}"
+            aria-describedby="login-help login-status" required>
+          <div class="pin-slots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <button class="button button-primary" type="submit" disabled>进入后台</button>
         <p class="form-status" id="login-status" role="status"></p>
+        <noscript>请启用 JavaScript 后登录。</noscript>
       </form>
     </section>
 
@@ -35,6 +41,6 @@
     </section>
   </main>
   <script src="config.js?v=20260824-3"></script>
-  <script src="admin.js?v=20260824-4" defer></script>
+  <script src="admin.js?v=20261213" defer></script>
 </body>
 </html>

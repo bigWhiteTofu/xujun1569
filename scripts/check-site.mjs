@@ -24,7 +24,7 @@ function sameKeys(a, b, path = "") {
 }
 sameKeys(copy.en, copy.zh);
 sameKeys(atlas.en, atlas.zh);
-check(papers.length === 13, "All 13 published papers included");
+check(papers.length === 14, "All 14 published papers included");
 check(
   new Set(papers.map((p) => p.doi)).size === papers.length,
   "No duplicate publications",
@@ -108,7 +108,7 @@ const originalTitles = [...originalJs.matchAll(/title: "([^"]+)"/g)].map(
 );
 for (const paper of papers)
   check(
-    originalTitles.includes(paper.title) || (paper.id === "genai-outcomes" && paper.doi === "https://doi.org/10.1002/jcal.70329"),
+    originalTitles.includes(paper.title) || (paper.id === "ihe" && paper.doi === "https://doi.org/10.1016/j.iheduc.2026.101125") || (paper.id === "genai-outcomes" && paper.doi === "https://doi.org/10.1002/jcal.70329"),
     `Unchanged publication title: ${paper.id}`,
   );
 console.log(

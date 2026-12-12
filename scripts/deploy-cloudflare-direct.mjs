@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 
 const root = path.resolve(import.meta.dirname, "..");
 const configPath = path.join(process.env.APPDATA, "xdg.config", ".wrangler", "config", "default.toml");
@@ -94,9 +93,8 @@ async function main() {
     bindings: [
       { type: "d1", name: "DB", id: database.uuid },
       { type: "plain_text", name: "ALLOWED_ORIGIN", text: "https://bigwhitetofu.github.io" },
-      { type: "secret_text", name: "ADMIN_PASSWORD", text: "XXX" },
-      { type: "secret_text", name: "ADMIN_TOKEN_SECRET", text: crypto.randomBytes(32).toString("hex") },
-      { type: "secret_text", name: "IP_HASH_SECRET", text: crypto.randomBytes(32).toString("hex") }
+      { type: "ratelimit", name: "ADMIN_LIMIT", namespace_id: "1569202612", simple: { limit: 5, period: 60 } },
+      ...["ADMIN_PASSWORD", "ADMIN_TOKEN_SECRET", "IP_HASH_SECRET"].map(name => ({ type: "inherit", name }))
     ]
   };
   const form = new FormData();

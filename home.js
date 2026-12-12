@@ -9,6 +9,7 @@
   menu.addEventListener("click", () => {
     const open = $("#site-nav").classList.toggle("open");
     menu.setAttribute("aria-expanded", String(open));
+    if (open) $("#site-nav a").focus({ preventScroll: true });
   });
   $("#site-nav").addEventListener("click", (event) => {
     if (!event.target.closest("a")) return;
@@ -20,6 +21,18 @@
       $("#site-nav").classList.remove("open");
       menu.setAttribute("aria-expanded", "false");
       menu.focus();
+    }
+  });
+  $(".masthead").addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !$(".masthead").contains(event.relatedTarget)) {
+      $("#site-nav").classList.remove("open");
+      menu.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".masthead")) {
+      $("#site-nav").classList.remove("open");
+      menu.setAttribute("aria-expanded", "false");
     }
   });
   // Keep the reader's location when switching between the two public languages.

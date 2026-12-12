@@ -15,14 +15,14 @@ http.createServer(async (request, response) => {
   if (url.pathname === "/api/visit" && request.method === "POST") { const data = await body(request); if (!visits.some((item) => item.event_id === data.eventId)) visits.push({ event_id: data.eventId, ip: "127.0.0.1", country: "CN", region: "Shanghai", city: "Shanghai", path: data.path || "/", referrer: data.referrer || "", visited_at: new Date().toISOString() }); return send(response, 201, { ok: true }); }
   if (url.pathname === "/api/visit.gif") { const eventId = url.searchParams.get("event_id"); if (!visits.some((item) => item.event_id === eventId)) visits.push({ event_id: eventId, ip: "127.0.0.1", country: "CN", region: "Shanghai", city: "Shanghai", path: url.searchParams.get("path") || "/", referrer: url.searchParams.get("referrer") || "", visited_at: new Date().toISOString() }); return send(response, 200, Buffer.from("R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=", "base64"), "image/gif"); }
   if (url.pathname === "/api/message" && request.method === "POST") { const data = await body(request); messages.unshift({ id: messages.length + 1, ip: "127.0.0.1", country: "CN", region: "Shanghai", city: "Shanghai", display_name: data.displayName || null, message: data.message, created_at: new Date().toISOString() }); return send(response, 201, { ok: true }); }
-  if (url.pathname === "/api/admin/login" && request.method === "POST") { const data = await body(request); return data.password === "XXX" ? send(response, 200, { token: "mock-token" }) : send(response, 401, { error: "密码不正确" }); }
+  if (url.pathname === "/api/admin/login" && request.method === "POST") { const data = await body(request); return /^[0-9]{6}$/.test(process.env.MOCK_PIN || "") && data.password === process.env.MOCK_PIN ? send(response, 200, { token: "mock-token" }) : send(response, 401, { error: "密码不正确" }); }
   if (url.pathname === "/api/admin/overview") {
     const count = visits.length;
     return send(response, 200, { summary: { totalVisits: count, uniqueVisitors: count ? 1 : 0, totalMessages: messages.length }, visitors: count ? [{ ip: "127.0.0.1", country: "CN", region: "Shanghai", city: "Shanghai", visit_count: count, first_visit: visits[0].visited_at, last_visit: visits.at(-1).visited_at }] : [], recentVisits: visits.slice().reverse(), messages });
   }
   if (url.pathname === '/xujun1569') { response.writeHead(301, { location: '/xujun1569/' + url.search }); return response.end(); }
   const sitePath = url.pathname.replace(/^\/xujun1569\//, '/');
-  const requested = decodeURIComponent(sitePath.slice(1));
+  const requested = sitePath === "/admin" ? "admin.html" : decodeURIComponent(sitePath.slice(1));
   let file = normalize(join(root, requested));
   const local = relative(root, file);
   if (local.startsWith('..') || isAbsolute(local)) return send(response, 403, "Forbidden", "text/plain");

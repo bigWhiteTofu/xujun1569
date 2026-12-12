@@ -15,8 +15,8 @@ export default {
       if (url.pathname === "/api/visit" && request.method === "POST") return recordVisit(request, env, cors);
       if (url.pathname === "/api/visit.gif" && request.method === "GET") return recordVisitPixel(request, env, cors);
       if (url.pathname === "/api/message" && request.method === "POST") return saveMessage(request, env, cors);
-      if (url.pathname === "/api/admin/login" && request.method === "POST") return adminLogin(request, env, cors);
-      if (url.pathname === "/api/admin/overview" && request.method === "GET") return adminOverview(request, env, cors);
+      if (url.pathname === "/api/admin/login" && request.method === "POST") return await adminLogin(request, env, { ...cors, "cache-control": "no-store" });
+      if (url.pathname === "/api/admin/overview" && request.method === "GET") return await adminOverview(request, env, { ...cors, "cache-control": "no-store" });
       return json({ error: "Not found" }, 404, cors);
     } catch (error) {
       console.error(error);
@@ -102,12 +102,18 @@ async function saveMessage(request, env, cors) {
 }
 
 async function adminLogin(request, env, cors) {
-  const body = await safeBody(request);
-  const expected = env.ADMIN_PASSWORD || "XXX";
-  if (!timingSafeEqual(String(body.password || ""), expected)) return json({ error: "密码不正确" }, 401, cors);
+  if (!env.ADMIN_TOKEN_SECRET || !/^[0-9]{6}$/.test(env.ADMIN_PASSWORD ?? "") || !env.ADMIN_LIMIT) {
+    return json({ error: "登录服务暂不可用" }, 503, cors);
+  }
+  const { success } = await env.ADMIN_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "local" });
+  if (!success) return json({ error: "尝试次数过多，请稍后再试。" }, 429, { ...cors, "retry-after": "60" });
+  const { password } = (await safeBody(request)) || {};
+  if (typeof password !== "string" || !/^[0-9]{6}$/.test(password) || !timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+    return json({ error: "密码不正确" }, 401, cors);
+  }
   const now = Math.floor(Date.now() / 1000);
   const payload = base64url(JSON.stringify({ iat: now, exp: now + 8 * 3600 }));
-  const signature = await hmac(payload, env.ADMIN_TOKEN_SECRET || "replace-this-admin-token-secret");
+  const signature = await hmac(payload, env.ADMIN_TOKEN_SECRET);
   return json({ token: `${payload}.${signature}`, expiresIn: 28800 }, 200, cors);
 }
 
@@ -128,8 +134,8 @@ async function adminOverview(request, env, cors) {
 async function authorized(request, env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
   const [payload, signature] = token.split(".");
-  if (!payload || !signature) return false;
-  const expected = await hmac(payload, env.ADMIN_TOKEN_SECRET || "replace-this-admin-token-secret");
+  if (!env.ADMIN_TOKEN_SECRET || !payload || !signature) return false;
+  const expected = await hmac(payload, env.ADMIN_TOKEN_SECRET);
   if (!timingSafeEqual(signature, expected)) return false;
   try {
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");

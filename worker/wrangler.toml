@@ -13,3 +13,8 @@ database_id = "REPLACE_WITH_D1_DATABASE_ID"
 
 [vars]
 ALLOWED_ORIGIN = "https://bigwhitetofu.github.io"
+
+[[ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "1569202612"
+simple = { limit = 5, period = 60 }

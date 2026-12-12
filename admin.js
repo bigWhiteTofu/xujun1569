@@ -35,11 +35,17 @@ const locationText = (row) => {
 async function api(path, options = {}) {
   if (!apiReady) throw new Error("请先在 config.js 中填写 Worker 地址。");
   const response = await fetch(`${apiBase}${path}`, {
+    cache: "no-store",
+    signal: globalThis.AbortSignal?.timeout?.(15000),
     ...options,
     headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) }
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "请求失败");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(response.status === 429 ? "尝试次数过多，请稍后再试。" : data.error || "请求失败");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -61,24 +67,95 @@ async function loadDashboard() {
   document.querySelector("#admin-messages").innerHTML = data.messages.map((row) => `<article class="message-admin-item"><div><time>${dateTime(row.created_at)}</time><small>${escapeHtml(row.ip)} · ${escapeHtml(locationText(row))}</small>${row.display_name ? `<strong>称呼：${escapeHtml(row.display_name)}</strong>` : ""}</div><p>${escapeHtml(row.message)}</p></article>`).join("") || '<p>暂无留言。</p>';
 }
 
+const pin = document.querySelector("#admin-password");
+const slots = document.querySelectorAll(".pin-slots span");
+const submit = loginForm.querySelector("button");
+submit.disabled = false;
+function renderPin() {
+  const caret = Math.min(pin.selectionStart ?? pin.value.length, slots.length - 1);
+  slots.forEach((slot, i) => {
+    slot.textContent = i < pin.value.length ? "●" : "";
+    slot.classList.toggle("caret", i === caret);
+    slot.classList.toggle("selected", i >= pin.selectionStart && i < pin.selectionEnd);
+  });
+}
+function clearError() {
+  pin.removeAttribute("aria-invalid");
+  loginStatus.textContent = "";
+}
+pin.addEventListener("paste", (event) => {
+  const pasted = event.clipboardData?.getData("text");
+  if (!pasted) return;
+  const cleaned = pasted.trim();
+  if (/^[0-9]{6}$/.test(cleaned)) {
+    event.preventDefault();
+    pin.value = cleaned;
+    pin.dispatchEvent(new Event("input", { bubbles: true }));
+  } else if (!/^[0-9]+$/.test(pasted) || pasted.length > 6) {
+    event.preventDefault();
+    loginStatus.textContent = "请粘贴 6 位数字。";
+  }
+});
+pin.addEventListener("input", () => {
+  if (/[^0-9]/.test(pin.value)) pin.value = pin.value.replace(/[^0-9]/g, "");
+  clearError();
+  renderPin();
+});
+for (const event of ["change", "focus", "click", "keyup", "select"]) {
+  pin.addEventListener(event, renderPin);
+}
+window.addEventListener("pageshow", renderPin);
+renderPin();
+function forgetToken() {
+  token = "";
+  sessionStorage.removeItem("xj_admin_token");
+}
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  loginStatus.textContent = "正在验证……";
+  if (submit.disabled) return;
+  if (!/^[0-9]{6}$/.test(pin.value)) {
+    loginStatus.textContent = "请填写完整的 6 位数字密码。";
+    pin.setAttribute("aria-invalid", "true");
+    pin.focus();
+    return;
+  }
+  clearError();
+  submit.disabled = true;
+  pin.readOnly = true;
+  loginStatus.textContent = "正在验证…";
   try {
-    const data = await api("/api/admin/login", { method: "POST", body: JSON.stringify({ password: loginForm.password.value }) });
+    const data = await api("/api/admin/login", { method: "POST", body: JSON.stringify({ password: pin.value }) });
+    if (!data.token) throw new Error("未能登录，请稍后重试。");
     token = data.token;
     sessionStorage.setItem("xj_admin_token", token);
     loginForm.reset();
+    renderPin();
     await loadDashboard();
-  } catch (error) { loginStatus.textContent = error.message; }
+    document.querySelector("#logout").focus();
+  } catch (error) {
+    forgetToken();
+    if (error.status === 401) {
+      pin.value = "";
+      renderPin();
+      pin.setAttribute("aria-invalid", "true");
+    }
+    loginStatus.textContent = error.status ? error.message : "暂时无法连接，请稍后重试。";
+    pin.focus();
+  } finally {
+    pin.readOnly = false;
+    submit.disabled = false;
+  }
 });
 
 document.querySelector("#logout").addEventListener("click", () => {
-  token = "";
-  sessionStorage.removeItem("xj_admin_token");
+  forgetToken();
   dashboard.hidden = true;
+  for (const id of ["metric-grid","visitor-rows","visit-rows","admin-messages"]) {
+    document.getElementById(id).replaceChildren();
+  }
   loginPanel.hidden = false;
-  loginStatus.textContent = "";
+  clearError();
+  pin.focus();
 });
 
-if (token) loadDashboard().catch(() => sessionStorage.removeItem("xj_admin_token"));
+if (token) loadDashboard().catch(forgetToken);
